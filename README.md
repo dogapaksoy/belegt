@@ -1,12 +1,28 @@
 # belegt
 
-**Check that every fact an LLM extracts from a document is actually in the document — even when the document is a noisy scan.**
+**Checks that every fact an LLM extracts from a document is actually in the document,
+even when the document is a noisy scan.** *belegt* (German: "backed by proof") verifies
+deadlines, amounts, reference numbers and obligations against the source text and flags
+anything it cannot ground instead of showing it to the user as fact.
 
-*belegt* (German: "evidenced, backed by proof") verifies structured LLM extractions — deadlines, amounts, reference numbers, obligations — against the source text. Each extracted value must cite a quote; *belegt* locates that quote in the document (robust to OCR errors and PDF layout) and checks that the claimed value really occurs there. Anything it cannot ground is flagged instead of shown to the user as fact.
+![belegt checks an LLM extraction from a scanned tax letter: the OCR-damaged tax number and the amount are grounded, the deadline is rejected because the model copied the letter date, and a sentence that is not in the letter is rejected](docs/demo.png)
 
-In an end-to-end test with five local LLMs (0.6B–4B) extracting facts from scanned letters, belegt caught **18 of 21** wrong values; with it, even a 0.6B model passed only 1 wrong value (of 160 fields) to the user unflagged ([details](#end-to-end-do-small-local-llms-hallucinate-and-does-belegt-catch-it)).
+| 2,120 labelled claims, 3% OCR noise | F1 | correct claims wrongly flagged |
+|---|---|---|
+| exact quote matching | 0.72 | 87% |
+| fuzzy quote matching only | 0.75 | 0.2%, but misses every wrong value |
+| **belegt: fuzzy matching + typed value check + calibrated NLI** | **0.99** | **1.7%** |
 
-It ships with a **benchmark of synthetic German administrative letters** (Finanzamt, Krankenkasse, Ausländerbehörde, Jobcenter, Rundfunkbeitrag) with labelled hallucination types and controllable OCR noise, so verification methods can be compared with numbers instead of anecdotes.
+- **End to end:** five local LLMs (0.6B–4B) extracted facts from scanned letters; belegt
+  caught **18 of 21** wrong values, so even a 0.6B model passed only 1 wrong value in 160
+  fields to the user unflagged.
+- **Checks the value, not just the quote:** a model that cites the right sentence but
+  copies a different date is the most common hallucination here, and quote matching
+  cannot see it.
+- **OCR-aware but strict:** a dropped digit is tolerated and reported; a substituted digit,
+  which is exactly what a hallucinated value looks like, never is.
+- **Benchmark included:** 200 synthetic German administrative letters with 5 labelled
+  hallucination types and controllable scan noise.
 
 ```
 $ belegt verify examples/letter.txt examples/claims.json
@@ -16,10 +32,8 @@ $ belegt verify examples/letter.txt examples/claims.json
 ✘ einspruch     quote_not_found
 ```
 
-The tax number is grounded despite OCR damage; the deadline is rejected because the model returned the letter date (02.03.2026), which is not in the cited sentence; the "Einspruch" sentence does not exist in this letter. Use `--json` for machine-readable output with character offsets.
-
-```
-```
+Use `--json` for machine-readable output with character offsets for highlighting the
+evidence. [`docs/render_demo.py`](docs/render_demo.py) draws the picture above from them.
 
 ## Why
 
